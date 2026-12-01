@@ -1,0 +1,9 @@
+*.o
+*.log
+repro_out/
+sim/sc_spike
+mess/arraygen
+mess/array.dat
+mess/loop.h
+mess/ptr_chase_rv
+__pycache__/
