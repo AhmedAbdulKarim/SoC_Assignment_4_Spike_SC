@@ -40,7 +40,7 @@ docker run --rm -v "%cd%\repro_out":/output soc-a4-spike-sc
 
 ### 3. Results
 
-Running the container with the default 32 KB L1 data cache (`64:8:64` — 64 sets, 8 ways, 64 B lines) produces the following metrics:
+Running the container with the default 32 KB L1 data cache (`64:8:64`  64 sets, 8 ways, 64 B lines) produces the following metrics:
 
 | **Metric**                                           | **Measured Value**                       |
 | ---------------------------------------------------- | ---------------------------------------- |
