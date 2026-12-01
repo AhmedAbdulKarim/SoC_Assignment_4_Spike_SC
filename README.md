@@ -1,14 +1,25 @@
-# SoC Assignment 4: Spike ISS + SystemC (1 GHz) Cache-Miss Profiling
+## Spike ISS + SystemC (1 GHz) Cache Miss Profiling
 
-Self-contained Docker build that integrates the Spike RISC-V ISS (`riscv-isa-sim`) as a C++ library inside a 1 GHz (`1 ns` period) Accellera SystemC 3.0.2 module, single-steps the MESS `ptr_chase` benchmark under RISC-V Proxy Kernel (`pk`), logs L1 data cache (`D$`) miss timestamps from `cachesim.cc`, and plots the inter-cache-miss time histogram.
+- **Student:** Ahmed Abdul Karim (g202520990)
+- **Course:** COE 661
+- **Public GitHub Repository:** 
+https://github.com/AhmedAbdulKarim/SoC_Assignment_4_Spike_SC
 
-## Quick Reproduction (2 Commands)
+#### 1. Reproduction Instructions
 
-```bash
-# 1. Build the self-contained image
+All dependencies (Ubuntu 22.04, Accellera SystemC 3.0.2 with C++20, `riscv-gnu-toolchain`, `riscv-pk`, patched Spike ISS, MESS `ptr_chase`, and Python plotting libraries) are packaged inside a single `Dockerfile`.
+
+  
+#### Commands
+```
+# 1. Clone the public repository
+git clone https://github.com/AhmedAbdulKarim/SoC_Assignment_4_Spike_SC.git
+cd SoC_Assignment_4_Spike_SC
+
+# 2. Build the self-contained Docker image
 docker build -t soc-a4-spike-sc .
 
-# 2. Run the 1 GHz co-simulation and write outputs to ./repro_out
+# 3. Run the 1 GHz simulation and generate the histogram into ./repro_out
 # Linux / macOS:
 docker run --rm -v "$(pwd)/repro_out":/output soc-a4-spike-sc
 
@@ -16,14 +27,45 @@ docker run --rm -v "$(pwd)/repro_out":/output soc-a4-spike-sc
 docker run --rm -v "%cd%\repro_out":/output soc-a4-spike-sc
 ```
 
-Outputs written to `./repro_out/`:
-* `cache_misses.log` — raw `D$` miss trace (`D$ <read|write> miss 0x<addr> <time_ns>`).
-* `inter_cache_miss_histogram.png` — normalized inter-cache-miss histogram with fitted memoryless exponential overlay.
+- **Outputs written to `./repro_out/`:**
+    - `cache_misses.log`: timestamped cache miss trace (`D$ <read|write> miss 0x<addr> <time_ns>`).
+    - `inter_cache_miss_histogram.png`: inter-cache-miss time histogram matching the reported results.
 
-## Repository Structure
-* `Dockerfile` — End-to-end environment, Spike patching/build, MESS cross-compilation, and SystemC simulator build.
-* `run_repro.sh` — Entrypoint script executing `sc_spike` and `plot_histogram.py`.
-* `spike_patch/` — Pinned Spike commit (`7df94dc089650d157b48cfb2f6bf935166fc6124`), `spike_changes.patch`, and copies of the 6 modified Spike files (`htif.h`, `htif.cc`, `sim.h`, `sim.cc`, `cachesim.h`, `cachesim.cc`).
-* `sim/` — SystemC 1 GHz wrapper (`sc_main.cpp`), C++17 Spike bridge (`spike_bridge.h`, `spike_bridge.cpp`), `Makefile`, and plotting script (`plot_histogram.py`).
-* `mess/` — Spike-compatible MESS `ptr_chase` source (`ptr_chase_spike.c`, `arraygen.c`, `loop_template.h`).
-* `results/` — Reference `inter_cache_miss_histogram.png`.
+#### 2. Implementation Summary
+- Modified Spike ISS for instruction stepping instead of looping. Also, for capturing the timestamp of the cache miss.
+- MESS benchmark cross-compiled for Spike RISC-V pk, system calls requiring full linux kernel (mmap, perf) removed.
+- SystemC file that runs the instruction-stepping simulation of Spike at 1 GHz
+- Python file that generates the histogram from the cache miss log.
+
+
+### 3. Results
+
+Running the container with the default 32 KB L1 data cache (`64:8:64` — 64 sets, 8 ways, 64 B lines) produces the following metrics:
+
+| **Metric**                                           | **Measured Value**                       |
+| ---------------------------------------------------- | ---------------------------------------- |
+| Clock Frequency / Step Granularity                   | 1 GHz (`1 ns` / instruction)             |
+| MESS Pointer-Chase Kernel (`rdcycle` / `rdinstret`)  | `40,310` cycles / `40,310` instructions  |
+| Total Single-Stepped Instructions (`pk` + benchmark) | 3157504 instructions (3157505 ns exit)   |
+| L1 `D$` Read Accesses / Write Accesses               | 427491 / 317830                          |
+| L1 `D$` Read Misses / Write Misses                   | 20757 / 6464 (27221 total logged misses) |
+| L1 `D$` Writebacks / Overall Miss Rate               | 6751 / 3.652%                            |
+| Mean Inter-Cache-Miss Time Δt                        | `116.00` cycles (ns)                     |
+
+
+
+```
+[SystemC] Starting 1 GHz single-step simulation of ./ptr_chase_rv (D$=64:8:64)...
+cycles: 40310  insts: 40310
+Done walking!
+[SystemC] Starting 1 GHz single-step simulation of ./ptr_chase_rv (D$=64:8:64)...
+[SystemC] Target exited at 3157505 ns (total single-stepped instructions: 3157504)
+D$ Read Misses:           20757
+D$ Write Misses:          6464
+D$ Miss Rate:             3.652%
+Total misses: 27221 | Mean dt: 116.00 cycles | Saved: /output/inter_cache_miss_histogram.png
+```
+
+#### 4. Inter-Cache-Miss Time Histogram & Analysis
+
+![Inter-Cache-Miss Time Histogram](results/inter_cache_miss_histogram.png)
